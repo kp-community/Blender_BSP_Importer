@@ -288,6 +288,11 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
              "one object", 0),
             ('OBJECTS', "Objects", "Imports MD3 objects", 1),
         ])
+    set_timeline: BoolProperty(
+        name="Set Timeline Range",
+        description="Set the timeline start and end frames from the md3's "
+        "animation. Later imports into the same scene only extend the range",
+        default=True)
 
     def execute(self, context):
         # trace some things like paths and lightmap size
@@ -307,7 +312,8 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
             VFS,
             self.filepath.replace("\\", "/"),
             self.import_tags,
-            self.preset == 'OBJECTS')
+            self.preset == 'OBJECTS',
+            set_timeline=self.set_timeline)
         QuakeShader.build_quake_shaders(VFS, import_settings, objs)
 
         if context.scene.id_tech_3_file_path == "":

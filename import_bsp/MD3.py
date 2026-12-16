@@ -722,7 +722,23 @@ def ImportMD3(VFS,
     return [mesh]
 
 
-def ImportMD3Object(VFS, file_path, import_tags, per_object_import=False, import_animations=True):
+def fit_timeline_to_frames(scene, num_frames):
+    """Fit the scene timeline to an imported animation (keyed 0..n-1).
+    The first import in a scene sets the range, later imports only extend
+    it, so models with different frame counts can be imported together."""
+    if num_frames < 2:
+        return
+    if scene.get("id3_md3_timeline_set"):
+        scene.frame_start = min(scene.frame_start, 0)
+        scene.frame_end = max(scene.frame_end, num_frames - 1)
+    else:
+        scene.frame_start = 0
+        scene.frame_end = num_frames - 1
+        scene["id3_md3_timeline_set"] = True
+
+
+def ImportMD3Object(VFS, file_path, import_tags, per_object_import=False,
+                    import_animations=True, set_timeline=False):
     animations = []
     meshes = ImportMD3(VFS,
                        file_path,
@@ -755,6 +771,11 @@ def ImportMD3Object(VFS, file_path, import_tags, per_object_import=False, import
                         'eval_time', frame=animations[id][frame][0])
 
             objs.append(ob)
+
+    if import_animations and set_timeline:
+        num_frames = max((len(a) for a in animations if a is not None),
+                         default=0)
+        fit_timeline_to_frames(bpy.context.scene, num_frames)
     return objs
 
 
