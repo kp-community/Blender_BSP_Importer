@@ -53,6 +53,19 @@ class Q3VFS:
                     relpath = str(abspath[len(base):]).replace("\\", "/")
                     self.index[relpath.lower()] = self.LooseFileRetriever(abspath)
 
+    def add_loose_files_from_folder(self, folder):
+        """Index the files directly inside folder (no subfolders), at the
+        lowest priority: files already found via the base paths win.
+        Call after build_index. Lets textures next to a model be found
+        without configuring a base path."""
+        if not folder or not os.path.isdir(folder):
+            return
+        for f in os.listdir(folder):
+            abspath = os.path.join(folder, f)
+            if not os.path.isfile(abspath):
+                continue
+            self.index.setdefault(f.lower(), self.LooseFileRetriever(abspath))
+
     def get(self, path):
         path_low = path.lower()
         if path_low in self.index:
