@@ -755,6 +755,14 @@ def ImportMD3Object(VFS, file_path, import_tags, per_object_import=False, import
                         'eval_time', frame=animations[id][frame][0])
 
             objs.append(ob)
+
+    # Fit the timeline to the imported animation (frames are keyed 0..n-1)
+    if import_animations:
+        num_frames = max((len(a) for a in animations if a is not None),
+                         default=0)
+        if num_frames > 1:
+            bpy.context.scene.frame_start = 0
+            bpy.context.scene.frame_end = num_frames - 1
     return objs
 
 
