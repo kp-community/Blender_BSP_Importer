@@ -307,6 +307,7 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
         for base_path in import_settings.base_paths:
             VFS.add_base(base_path)
         VFS.build_index()
+        VFS.add_loose_files_from_folder(os.path.dirname(self.filepath))
 
         objs = MD3.ImportMD3Object(
             VFS,
