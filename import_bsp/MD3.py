@@ -5,7 +5,7 @@ from mathutils import Matrix
 from bpy_extras.io_utils import unpack_list
 
 from . import BlenderImage
-from .BlenderSurfaceFactory import Surface_factory
+from .BlenderSurfaceFactory import Surface_factory, SHADER_PROPERTY
 from .idtech3lib.Parsing import guess_model_name, fillName
 
 
@@ -234,16 +234,17 @@ class MD3:
                     if i == 0:
                         first_0 = pos
                         break
-                reverse = 64-first_0
 
-                self.name = BlenderImage.remove_file_extension(
-                    array[0][:-reverse].decode("utf-8", errors="ignore"))
+                # the shader string exactly as stored in the file, e.g.
+                # "croc.png"; name is the same without the file extension
+                self.raw_name = array[0][:first_0].decode(
+                    "utf-8", errors="ignore")
+                self.name = BlenderImage.remove_file_extension(self.raw_name)
                 self.index = array[1]
 
             def to_array(self):
                 array = [None for i in range(2)]
-                name = self.name.split(".")[0]
-                array[0] = bytes(fillName(name, 64), "ascii")
+                array[0] = bytes(fillName(self.raw_name, 64), "ascii")
                 array[1] = self.index
                 return array
 
@@ -646,6 +647,9 @@ def ImportMD3(VFS,
                 if (mat is None):
                     mat = bpy.data.materials.new(
                         name=surface.data[0].shaders.data[0].name)
+                if SHADER_PROPERTY not in mat:
+                    mat[SHADER_PROPERTY] = (
+                        surface.data[0].shaders.data[0].raw_name)
                 mesh.materials.append(mat)
                 mesh.polygons.foreach_set(
                     "material_index", face_material_index)
@@ -701,6 +705,8 @@ def ImportMD3(VFS,
             if (mat is None):
                 mat = bpy.data.materials.new(
                     name=texture_instance.name + material_suffix)
+            if SHADER_PROPERTY not in mat:
+                mat[SHADER_PROPERTY] = texture_instance.raw_name
             mesh.materials.append(mat)
 
         mesh.polygons.foreach_set("material_index", face_material_index)

@@ -1,6 +1,26 @@
 import bpy
 import string
 
+# Custom property the md3 importer stores the original shader name in
+# (e.g. "croc.png"), so the exporter can write it back unchanged.
+SHADER_PROPERTY = "md3_shader"
+
+
+def shader_stem(name):
+    """Material or shader name without Blender's/importer's suffixes."""
+    return name.split(".")[0]
+
+
+def shader_name_for_material(mat):
+    """Shader name to export for a material. Uses the original shader name
+    stored on import (keeping e.g. its file extension), unless the material
+    was renamed since, in which case the material name is used."""
+    stem = shader_stem(mat.name)
+    original = mat.get(SHADER_PROPERTY)
+    if original and shader_stem(original) == stem:
+        return original
+    return stem
+
 class Vertex_map:
     def __init__(self, object_id, mesh, vertex_id, loop_id):
         self.mesh = mesh
@@ -98,16 +118,18 @@ class Surface_factory:
                     surfaces["NoShader"] = [
                         Surface_descriptor("NoShader", obj.name)]
                 for mat in obj.data.materials:
-                    mat_name = mat.name.split(".")[0]
+                    mat_name = shader_name_for_material(mat)
                     if mat_name not in surfaces:
                         surfaces[mat_name] = [
-                            Surface_descriptor(mat_name, mat_name.replace("/", "_"))]
+                            Surface_descriptor(
+                                mat_name,
+                                shader_stem(mat_name).replace("/", "_"))]
                         self.num_surfaces += 1
             else:
                 if len(obj.data.materials) == 0:
                     mat_name = "NoShader"
                 else:
-                    mat_name = obj.data.materials[0].name.split(".")[0]
+                    mat_name = shader_name_for_material(obj.data.materials[0])
                 surfaces[obj.name] = [Surface_descriptor(mat_name, obj.name)]
                 self.num_surfaces += 1
 
@@ -126,8 +148,8 @@ class Surface_factory:
                     if len(mesh.materials) == 0:
                         mat = "NoShader"
                     else:
-                        mat = mesh.materials[triangle.material_index].name
-                        mat = mat.split(".")[0]
+                        mat = shader_name_for_material(
+                            mesh.materials[triangle.material_index])
 
                     if mat in surfaces:
                         surface_descr = surfaces[mat][len(surfaces[mat])-1]
@@ -144,7 +166,7 @@ class Surface_factory:
                         if succeeded:
                             continue
 
-                        new_name = mat.replace("/", "_")
+                        new_name = shader_stem(mat).replace("/", "_")
                         new_name += string.ascii_lowercase[len(surfaces[mat])]
 
                         new_surface_descr = Surface_descriptor(
