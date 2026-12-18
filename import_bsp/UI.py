@@ -297,7 +297,8 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
         name="Plain Materials",
         description="Build simple Image Texture -> Principled BSDF materials "
         "instead of the Quake 3 style shader nodes (light grid, blend "
-        "stages). Shader names are kept, so export is unaffected",
+        "stages), with IOR 1.0 for no specular sheen. Shader names are "
+        "kept, so export is unaffected",
         default=False)
 
     def execute(self, context):

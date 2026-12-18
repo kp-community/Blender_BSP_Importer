@@ -1660,19 +1660,18 @@ def simplify_materials(object_list):
         node_bsdf = nodes.new(type='ShaderNodeBsdfPrincipled')
         node_bsdf.location = (0, 0)
         node_bsdf.inputs["Roughness"].default_value = 0.9999
+        # IOR 1.0 removes the faint specular sheen of the default 1.5
+        node_bsdf.inputs["IOR"].default_value = 1.0
         links.new(node_bsdf.outputs["BSDF"], node_output.inputs["Surface"])
 
         if image is None:
             continue
 
+        # no UV Map node: the texture uses the mesh's active UV map
         node_tex = nodes.new(type='ShaderNodeTexImage')
         node_tex.location = (-400, 0)
         node_tex.image = image
         node_tex.extension = extension
-        node_uv = nodes.new(type='ShaderNodeUVMap')
-        node_uv.location = (-600, -100)
-        node_uv.uv_map = "UVMap"
-        links.new(node_uv.outputs["UV"], node_tex.inputs["Vector"])
         links.new(node_tex.outputs["Color"], node_bsdf.inputs["Base Color"])
         if mat.blend_method != 'OPAQUE':
             links.new(node_tex.outputs["Alpha"], node_bsdf.inputs["Alpha"])
