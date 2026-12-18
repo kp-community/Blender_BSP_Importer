@@ -1617,6 +1617,93 @@ def create_white_image():
     new_image.use_fake_user = True
 
 
+def _first_texture_image(mat):
+    """The first real texture a built shader uses (its first stage's
+    image), skipping the importer's internal images."""
+    for node in mat.node_tree.nodes:
+        if node.type != 'TEX_IMAGE' or node.image is None:
+            continue
+        if node.image.name.startswith("$"):
+            continue
+        return node
+    return None
+
+
+def simplify_materials(object_list):
+    """Replace the Quake 3 style node setup of the objects' materials with a
+    plain Image Texture -> Principled BSDF material. Node groups and the
+    $whiteimage left unused afterwards are removed so they don't linger in
+    the file. Material names and custom properties are kept, so exporting
+    is unaffected."""
+    materials = {slot.material
+                 for obj in object_list
+                 for slot in obj.material_slots
+                 if slot.material is not None and slot.material.use_nodes}
+
+    used_groups = set()
+    for mat in materials:
+        for node in mat.node_tree.nodes:
+            if node.type == 'GROUP' and node.node_tree is not None:
+                used_groups.add(node.node_tree.name)
+
+    for mat in materials:
+        tex_node = _first_texture_image(mat)
+        image = tex_node.image if tex_node is not None else None
+        extension = tex_node.extension if tex_node is not None else 'REPEAT'
+
+        nodes = mat.node_tree.nodes
+        links = mat.node_tree.links
+        nodes.clear()
+
+        node_output = nodes.new(type='ShaderNodeOutputMaterial')
+        node_output.location = (300, 0)
+        node_bsdf = nodes.new(type='ShaderNodeBsdfPrincipled')
+        node_bsdf.location = (0, 0)
+        node_bsdf.inputs["Roughness"].default_value = 0.9999
+        links.new(node_bsdf.outputs["BSDF"], node_output.inputs["Surface"])
+
+        if image is None:
+            continue
+
+        node_tex = nodes.new(type='ShaderNodeTexImage')
+        node_tex.location = (-400, 0)
+        node_tex.image = image
+        node_tex.extension = extension
+        node_uv = nodes.new(type='ShaderNodeUVMap')
+        node_uv.location = (-600, -100)
+        node_uv.uv_map = "UVMap"
+        links.new(node_uv.outputs["UV"], node_tex.inputs["Vector"])
+        links.new(node_tex.outputs["Color"], node_bsdf.inputs["Base Color"])
+        if mat.blend_method != 'OPAQUE':
+            links.new(node_tex.outputs["Alpha"], node_bsdf.inputs["Alpha"])
+
+    # node groups only reachable through other groups go once their
+    # parent is gone, so repeat until nothing more can be removed
+    removed = True
+    while removed:
+        removed = False
+        for name in list(used_groups):
+            group = bpy.data.node_groups.get(name)
+            if group is None:
+                used_groups.discard(name)
+                continue
+            for node in group.nodes:
+                if node.type == 'GROUP' and node.node_tree is not None:
+                    used_groups.add(node.node_tree.name)
+            if group.users == 0:
+                bpy.data.node_groups.remove(group)
+                used_groups.discard(name)
+                removed = True
+
+
+def remove_unused_white_image():
+    """Remove the $whiteimage if only its fake user keeps it alive."""
+    white_image = bpy.data.images.get("$whiteimage")
+    if (white_image is not None and white_image.use_fake_user and
+       white_image.users == 1):
+        bpy.data.images.remove(white_image)
+
+
 def build_quake_shaders(VFS, import_settings, object_list):
 
     # make sure the $whiteimage is loaded
