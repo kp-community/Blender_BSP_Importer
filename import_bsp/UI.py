@@ -293,6 +293,12 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
         description="Set the timeline start and end frames from the md3's "
         "animation. Later imports into the same scene only extend the range",
         default=True)
+    plain_materials: BoolProperty(
+        name="Plain Materials",
+        description="Build simple Image Texture -> Principled BSDF materials "
+        "instead of the Quake 3 style shader nodes (light grid, blend "
+        "stages). Shader names are kept, so export is unaffected",
+        default=False)
 
     def execute(self, context):
         # trace some things like paths and lightmap size
@@ -315,7 +321,12 @@ class Import_ID3_MD3(bpy.types.Operator, ImportHelper):
             self.import_tags,
             self.preset == 'OBJECTS',
             set_timeline=self.set_timeline)
+        had_white_image = bpy.data.images.get("$whiteimage") is not None
         QuakeShader.build_quake_shaders(VFS, import_settings, objs)
+        if self.plain_materials:
+            QuakeShader.simplify_materials(objs)
+            if not had_white_image:
+                QuakeShader.remove_unused_white_image()
 
         if context.scene.id_tech_3_file_path == "":
             context.scene.id_tech_3_file_path = self.filepath
